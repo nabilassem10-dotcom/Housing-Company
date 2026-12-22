@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الذاكرة العقارية الذكية | نظام إدارة العقارات المتكامل</title>
+    <!-- خط كايرو -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <!-- أيقونات FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- خريطة Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- مكتبة الرسوم البيانية Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #1e293b;
+            --primary-light: #334155;
+            --accent: #0f766e;
+            --accent-hover: #0d9488;
+            --bg-body: #f1f5f9;
+            --bg-card: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+            --radius: 12px;
+        }
+
+        /* ثيم 2: الأزرق الملكي */
+        body.theme-blue {
+            --primary: #0f172a;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --bg-body: #eff6ff;
+        }
+
+        /* ثيم 3: الذهبي الفاخر */
+        body.theme-gold {
+            --primary: #1c1917;
+            --accent: #b45309;
+            --accent-hover: #92400e;
+            --bg-body: #fafaf9;
+        }
+
+        /* ثيم 4: البنفسجي العصري */
+        body.theme-purple {
+            --primary: #2e1065;
+            --accent: #7c3aed;
+            --accent-hover: #6d28d9;
+            --bg-body: #f5f3ff;
+        }
+
+        /* ثيم 5: الوضع الليلي (Dark Mode) */
+        body.theme-dark {
+            --primary: #020617;
+            --accent: #14b8a6;
+            --accent-hover: #0d9488;
+            --bg-body: #0f172a;
+            --bg-card: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Cairo', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .sidebar {
+            width: 260px;
+            background-color: var(--primary);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0; right: 0; bottom: 0;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sidebar-header .logo-icon {
+            background: var(--accent);
+            width: 42px; height: 42px;
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+        }
+
+        .sidebar-header h2 { font-size: 16px; font-weight: 700; line-height: 1.3; }
+        .sidebar-header span { font-size: 11px; color: #94a3b8; display: block; font-weight: 400; }
+
+        .nav-menu { flex: 1; overflow-y: auto; padding: 15px 10px; list-style: none; }
+        .nav-item { margin-bottom: 4px; }
+
+        .nav-link {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 11px 15px; color: #cbd5e1; text-decoration: none;
+            border-radius: 8px; transition: all 0.2s; cursor: pointer;
+            font-size: 14px; font-weight: 600;
+        }
+        .nav-link .link-content { display: flex; align-items: center; gap: 12px; }
+        .nav-link i { width: 20px; text-align: center; font-size: 16px; }
+        .nav-link:hover, .nav-link.active { background-color: var(--accent); color: #fff; }
+
+        .badge-count {
+            background-color: var(--danger); color: white;
+            font-size: 11px; padding: 2px 7px; border-radius: 20px; font-weight: 700;
+        }
+
+        .main-wrapper {
+            flex: 1; margin-right: 260px; display: flex; flex-direction: column;
+            min-height: 100vh; width: calc(100% - 260px);
+        }
+
+        .topbar {
+            background: var(--bg-card); padding: 14px 25px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: var(--shadow); position: sticky; top: 0; z-index: 900;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap; gap: 10px;
+        }
+
+        .topbar-right, .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .menu-toggle { display: none; background: none; border: none; font-size: 20px; color: var(--text-main); cursor: pointer; }
+        .page-title { font-size: 19px; font-weight: 700; color: var(--text-main); }
+
+        .theme-switcher {
+            display: flex; gap: 6px; align-items: center;
+            background: var(--bg-body); padding: 5px 10px; border-radius: 20px;
+            border: 1px solid var(--border);
+        }
+        .theme-dot {
+            width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
+            border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+        .theme-dot:hover { transform: scale(1.2); }
+
+        .search-global { position: relative; }
+        .search-global input {
+            padding: 8px 35px 8px 15px; border: 1px solid var(--border);
+            border-radius: 20px; font-size: 13px; width: 210px; outline: none;
+            background: var(--bg-body); color: var(--text-main);
+        }
+        .search-global input:focus { border-color: var(--accent); }
+        .search-global i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 13px; }
+
+        .content { padding: 25px; flex: 1; }
+        .section-page { display: none; animation: fadeIn 0.3s ease; }
+        .section-page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 18px; margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: var(--bg-card); padding: 20px; border-radius: var(--radius);
+            box-shadow: var(--shadow); display: flex; align-items: center;
+            justify-content: space-between; border-right: 4px solid var(--accent);
+        }
+        .stat-card.success { border-right-color: var(--success); }
+        .stat-card.warning { border-right-color: var(--warning); }
+        .stat-card.danger { border-right-color: var(--danger); }
+        .stat-card.info { border-right-color: var(--info); }
+
+        .stat-info h3 { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; }
+        .stat-info .value { font-size: 21px; font-weight: 800; color: var(--text-main); }
+
+        .stat-icon {
+            width: 46px; height: 46px; border-radius: 12px; background: var(--bg-body);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 19px; color: var(--accent);
+        }
+        .stat-card.success .stat-icon { color: var(--success); }
+        .stat-card.warning .stat-icon { color: var(--warning); }
+        .stat-card.danger .stat-icon { color: var(--danger); }
+        .stat-card.info .stat-icon { color: var(--info); }
+
+        .card {
+            background: var(--bg-card); border-radius: var(--radius);
+            box-shadow: var(--shadow); padding: 20px; margin-bottom: 20px;
+        }
+
+        .card-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+            flex-wrap: wrap; gap: 10px;
+        }
+        .card-title { font-size: 16px; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+
+        .btn {
+            padding: 8px 15px; border-radius: 8px; border: none; font-size: 13px;
+            font-weight: 600; cursor: pointer; display: inline-flex; align-items: center;
+            gap: 7px; transition: all 0.2s; text-decoration: none;
+        }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-main); }
+        .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; min-width: 750px; }
+        th, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text-main); }
+        th { background-color: var(--bg-body); font-weight: 700; white-space: nowrap; }
+
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; display: inline-block; }
+        .badge-available { background: #d1fae5; color: #065f46; }
+        .badge-reserved { background: #fef3c7; color: #92400e; }
+        .badge-sold { background: #fee2e2; color: #991b1b; }
+        .badge-info { background: #dbeafe; color: #1e40af; }
+
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group.full { grid-column: 1 / -1; }
+        .form-group label { font-size: 13px; font-weight: 600; color: var(--text-main); }
+        .form-control {
+            padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+            font-size: 13px; outline: none; background: var(--bg-body); color: var(--text-main);
+        }
+        .form-control:focus { border-color: var(--accent); }
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.65); display: none;
+            align-items: center; justify-content: center; z-index: 2000; padding: 15px;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal {
+            background: var(--bg-card); width: 100%; max-width: 750px;
+            border-radius: var(--radius); max-height: 90vh;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+        .modal-header {
+            padding: 16px 20px; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; background: var(--bg-body);
+        }
+        .close-modal { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted); }
+        .modal-body { padding: 20px; overflow-y: auto; }
+        .modal-footer {
+            padding: 14px 20px; border-top: 1px solid var(--border);
+            display: flex; justify-content: flex-end; gap: 10px; background: var(--bg-body);
+        }
+
+        #map-container { height: 500px; width: 100%; border-radius: var(--radius); z-index: 1; }
+
+        .alert-item {
+            display: flex; align-items: flex-start; gap: 12px; padding: 14px;
+            border-radius: 10px; margin-bottom: 10px; border-right: 4px solid;
+            background: var(--bg-body);
+        }
+        .alert-item.danger { border-right-color: var(--danger); }
+        .alert-item.warning { border-right-color: var(--warning); }
+        .alert-item.info { border-right-color: var(--info); }
+        .alert-item i { font-size: 18px; margin-top: 3px; }
+        .alert-item.danger i { color: var(--danger); }
+        .alert-item.warning i { color: var(--warning); }
+        .alert-item.info i { color: var(--info); }
+        .alert-content h4 { font-size: 14px; margin-bottom: 3px; color: var(--text-main); }
+        .alert-content p { font-size: 12px; color: var(--text-muted); }
+
+        .dashboard-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+
+        .toast {
+            position: fixed; bottom: 20px; left: 20px; background: var(--primary); color: #fff;
+            padding: 12px 20px; border-radius: 8px; z-index: 3000; display: none; align-items: center; gap: 10px; font-size: 14px;
+        }
+
+        @media (max-width: 992px) {
+            .sidebar { transform: translateX(100%); }
+            .sidebar.open { transform: translateX(0); }
+            .main-wrapper { margin-right: 0; width: 100%; }
+            .menu-toggle { display: block; }
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .search-global input { width: 150px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- القائمة الجانبية (10 أقسام + لوحة التحكم) -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-icon"><i class="fa-solid fa-building-shield"></i></div>
+            <div>
+                <h2>الذاكرة العقارية الذكية</h2>
+                <span>نظام إدارة العقارات المتكامل</span>
+            </div>
+        </div>
+        <ul class="nav-menu">
+            <li class="nav-item">
+                <a class="nav-link active" onclick="navigate('dashboard')">
+                    <span class="link-content"><i class="fa-solid fa-chart-pie"></i> لوحة التحكم</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('lands')">
+                    <span class="link-content"><i class="fa-solid fa-layer-group"></i> الأراضي</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('clients')">
+                    <span class="link-content"><i class="fa-solid fa-users"></i> العملاء</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('owners')">
+                    <span class="link-content"><i class="fa-solid fa-user-tie"></i> الملاك</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('sales')">
+                    <span class="link-content"><i class="fa-solid fa-handshake"></i> المبيعات والحجوزات</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('accounts')">
+                    <span class="link-content"><i class="fa-solid fa-wallet"></i> الحسابات</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('map')">
+                    <span class="link-content"><i class="fa-solid fa-map-location-dot"></i> الخريطة</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('reports')">
+                    <span class="link-content"><i class="fa-solid fa-file-invoice-dollar"></i> التقارير</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('archive')">
+                    <span class="link-content"><i class="fa-solid fa-box-archive"></i> الأرشيف</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('alerts')">
+                    <span class="link-content"><i class="fa-solid fa-bell"></i> التنبيهات</span>
+                    <span class="badge-count" id="sidebar-alert-count">0</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" onclick="navigate('settings')">
+                    <span class="link-content"><i class="fa-solid fa-gear"></i> الإعدادات</span>
+                </a>
+            </li>
+        </ul>
+    </aside>
+
+    <!-- المحتوى الرئيسي -->
+    <div class="main-wrapper">
+        <!-- الشريط العلوي -->
+        <header class="topbar">
+            <div class="topbar-right">
+                <button class="menu-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+                <h1 class="page-title" id="current-page-title">لوحة التحكم الرئيسية</h1>
+            </div>
+            <div class="topbar-left">
+                <!-- أزرار التبديل بين الـ 5 ثيمات -->
+                <div class="theme-switcher" title="تغيير المظهر">
+                    <span class="theme-dot" style="background:#0f766e" onclick="setTheme('')" title="الأخضر الافتراضي"></span>
+                    <span class="theme-dot" style="background:#2563eb" onclick="setTheme('theme-blue')" title="الأزرق الملكي"></span>
+                    <span class="theme-dot" style="background:#b45309" onclick="setTheme('theme-gold')" title="الذهبي الفاخر"></span>
+                    <span class="theme-dot" style="background:#7c3aed" onclick="setTheme('theme-purple')" title="البنفسجي العصري"></span>
+                    <span class="theme-dot" style="background:#0f172a" onclick="setTheme('theme-dark')" title="الوضع الليلي"></span>
+                </div>
+                <div class="search-global">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="global-search" placeholder="بحث برقم القطعة أو العميل..." oninput="handleGlobalSearch(this.value)">
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="openLandModal()">
+                    <i class="fa-solid fa-plus"></i> قطعة جديدة
+                </button>
+            </div>
+        </header>
+
+        <main class="content">
+
+            <!-- 1. لوحة التحكم الرئيسية -->
+            <section id="page-dashboard" class="section-page active">
+                <div class="stats-grid" id="dashboard-stats"></div>
+                <div class="dashboard-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> آخر العمليات التي تمت</h3>
+                        </div>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>العملية</th>
+                                        <th>التفاصيل</th>
+                                        <th>التاريخ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recent-activities-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-bell"></i> مواعيد المتابعة والتنبيهات</h3>
+                            <button class="btn btn-outline btn-sm" onclick="navigate('alerts')">عرض الكل</button>
+                        </div>
+                        <div id="dashboard-alerts-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. إدارة الأراضي والقطع -->
+            <section id="page-lands" class="section-page">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-layer-group"></i> سجل الأراضي والقطع</h3>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <select class="form-control" id="filter-land-status" onchange="renderLands()" style="width:auto;">
+                                <option value="all">كل الحالات</option>
+                                <option value="متاحة">متاحة</option>
+                                <option value="محجوزة">محجوزة</option>
+                                <option value="مباعة">مباعة</option>
+                            </select>
+                            <button class="btn btn-primary" onclick="openLandModal()">
+                                <i class="fa-solid fa-plus"></i> إضافة قطعة أرض
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>رقم القطعة</th>
+                                    <th>المثلث/الثلث</th>
+                                    <th>الموقع (مدينة/منطقة/حي/مجاورة)</th>
+                                    <th>المساحة (م²)</th>
+                                    <th>السعر</th>
+                                    <th>الحالة</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lands-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. العملاء -->
+            <section id="page-clients" class="section-page">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-users"></i> ملفات العملاء</h3>
+                        <button class="btn btn-primary" onclick="openClientModal()">
+                            <i class="fa-solid fa-user-plus"></i> إضافة عميل
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>اسم العميل</th>
+                                    <th>رقم الهاتف</th>
+                                    <th>الأراضي (حجز/شراء)</th>
+                                    <th>إجمالي المدفوع</th>
+                                    <th>المتبقي</th>
+                                    <th>آخر متابعة</th>
+                                    <th>موعد الاتصال القادم</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="clients-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. الملاك -->
+            <section id="page-owners" class="section-page">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-user-tie"></i> بيانات أصحاب الأراضي (الملاك)</h3>
+                        <button class="btn btn-primary" onclick="openOwnerModal()">
+                            <i class="fa-solid fa-plus"></i> إضافة مالك
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>اسم المالك</th>
+                                    <th>رقم الهاتف</th>
+                                    <th>الأراضي المملوكة</th>
+                                    <th>ملاحظات</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="owners-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. المبيعات والحجوزات -->
+            <section id="page-sales" class="section-page">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-handshake"></i> إدارة البيع والحجوزات</h3>
+                        <button class="btn btn-primary" onclick="openSaleModal()">
+                            <i class="fa-solid fa-file-signature"></i> تسجيل بيع / حجز
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>رقم القطعة</th>
+                                    <th>العميل</th>
+                                    <th>الهاتف</th>
+                                    <th>نوع العملية</th>
+                                    <th>سعر البيع</th>
+                                    <th>المدفوع</th>
+                                    <th>المتبقي</th>
+                                    <th>حالة العقد</th>
+                                    <th>إجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sales-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. الحسابات -->
+            <section id="page-accounts" class="section-page">
+                <div class="stats-grid" id="accounts-summary"></div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-money-bill-transfer"></i> سجل المدفوعات والمتبقي</h3>
+                        <button class="btn btn-primary" onclick="openPaymentModal()">
+                            <i class="fa-solid fa-plus"></i> تسجيل دفعة مالية
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>التاريخ</th>
+                                    <th>العميل</th>
+                                    <th>رقم القطعة</th>
+                                    <th>المبلغ المدفوع</th>
+                                    <th>ملاحظة / البيان</th>
+                                </tr>
+                            </thead>
+                            <tbody id="payments-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7. الخريطة -->
+            <section id="page-map" class="section-page">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-map-location-dot"></i> تحديد مواقع الأراضي على الخريطة</h3>
+                        <span style="font-size:12px; color:var(--text-muted);">اضغط على أي دبوس لعرض تفاصيل القطعة</span>
+                    </div>
+                    <div id="map-container"></div>
+                </div>
+            </section>
+
+            <!-- 8. التقارير -->
+            <section id="page-reports" class="section-page">
+                <div class="dashboard-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-chart-column"></i> تقرير حالة الأراضي</h3>
+                        </div>
+                        <canvas id="landsChart" height="160"></canvas>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-chart-pie"></i> التحصيل المالي</h3>
+                        </div>
+                        <canvas id="financeChart" height="160"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-print"></i> تصدير التقارير</h3>
+                        <div>
+                            <button class="btn btn-outline" onclick="window.print()"><i class="fa-solid fa-print"></i> طباعة التقرير</button>
+                            <button class="btn btn-primary" onclick="exportDataJSON()"><i class="fa-solid fa-download"></i> نسخ احتياطي (JSON)</button>
+                        </div>
+                    </div>
+                    <div id="report-summary-text" style="line-height: 2; font-size: 14px;"></div>
+                </div>
+            </section>
+
+            <!-- 9. الأرشيف -->
+            <section id="page-archive" class="section-page">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-box-archive"></i> الأرشيف (العمليات والأراضي المحذوفة)</h3>
+                        <button class="btn btn-danger btn-sm" onclick="clearArchive()"><i class="fa-solid fa-trash"></i> تفريغ الأرشيف</button>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>النوع</th>
+                                    <th>التفاصيل</th>
+                                    <th>تاريخ الأرشفة</th>
+                                    <th>استعادة</th>
+                                </tr>
+                            </thead>
+                            <tbody id="archive-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 10. التنبيهات -->
+            <section id="page-alerts" class="section-page">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-bell"></i> نظام التنبيهات والتذكير الذكي</h3>
+                    </div>
+                    <div id="full-alerts-container"></div>
+                </div>
+            </section>
+
+            <!-- 11. الإعدادات -->
+            <section id="page-settings" class="section-page">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-users-gear"></i> المستخدمون والصلاحيات</h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>اسم المستخدم</th>
+                                    <th>الدور الوظيفي</th>
+                                    <th>الصلاحيات</th>
+                                    <th>الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>المدير العام (Admin)</td>
+                                    <td>مالك النظام</td>
+                                    <td>كامل الصلاحيات (إضافة، تعديل، مسح، تقارير)</td>
+                                    <td><span class="badge badge-available">نشط</span></td>
+                                </tr>
+                                <tr>
+                                    <td>مدير المبيعات</td>
+                                    <td>مشرف مبيعات</td>
+                                    <td>إدارة العملاء والحجوزات والمبيعات</td>
+                                    <td><span class="badge badge-available">نشط</span></td>
+                                </tr>
+                                <tr>
+                                    <td>المحاسب</td>
+                                    <td>الإدارة المالية</td>
+                                    <td>الحسابات، المدفوعات، التقارير</td>
+                                    <td><span class="badge badge-available">نشط</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fa-solid fa-database"></i> إدارة بيانات النظام</h3>
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button class="btn btn-primary" onclick="exportDataJSON()"><i class="fa-solid fa-download"></i> تحميل نسخة احتياطية</button>
+                        <button class="btn btn-danger" onclick="resetSystem()"><i class="fa-solid fa-rotate-right"></i> إعادة ضبط المصنع (بيانات تجريبية)</button>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Modal: إضافة / تعديل أرض -->
+    <div class="modal-overlay" id="landModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="landModalTitle">إضافة قطعة أرض جديدة</h3>
+                <button class="close-modal" onclick="closeModal('landModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="landForm">
+                    <input type="hidden" id="land-id">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>رقم القطعة *</label>
+                            <input type="text" id="land-plot" class="form-control" required placeholder="مثال: 105">
+                        </div>
+                        <div class="form-group">
+                            <label>رقم المثلث أو الثلث</label>
+                            <input type="text" id="land-triangle" class="form-control" placeholder="مثال: مثلث 4">
+                        </div>
+                        <div class="form-group">
+                            <label>المدينة *</label>
+                            <input type="text" id="land-city" class="form-control" required placeholder="مثال: بني سويف الجديدة">
+                        </div>
+                        <div class="form-group">
+                            <label>المنطقة</label>
+                            <input type="text" id="land-area-name" class="form-control" placeholder="مثال: شرق النيل">
+                        </div>
+                        <div class="form-group">
+                            <label>الحي</label>
+                            <input type="text" id="land-district" class="form-control" placeholder="مثال: الحي الثاني">
+                        </div>
+                        <div class="form-group">
+                            <label>المجاورة</label>
+                            <input type="text" id="land-neighborhood" class="form-control" placeholder="مثال: المجاورة 3">
+                        </div>
+                        <div class="form-group">
+                            <label>المساحة (م²) *</label>
+                            <input type="number" id="land-size" class="form-control" required placeholder="مثال: 450">
+                        </div>
+                        <div class="form-group">
+                            <label>السعر الإجمالي (ج.م) *</label>
+                            <input type="number" id="land-price" class="form-control" required placeholder="مثال: 1500000">
+                        </div>
+                        <div class="form-group">
+                            <label>حالة الأرض</label>
+                            <select id="land-status" class="form-control">
+                                <option value="متاحة">متاحة</option>
+                                <option value="محجوزة">محجوزة</option>
+                                <option value="مباعة">مباعة</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>المالك</label>
+                            <input type="text" id="land-owner" class="form-control" placeholder="اسم المالك">
+                        </div>
+                        <div class="form-group">
+                            <label>خط العرض (Latitude)</label>
+                            <input type="number" step="any" id="land-lat" class="form-control" placeholder="29.0661">
+                        </div>
+                        <div class="form-group">
+                            <label>خط الطول (Longitude)</label>
+                            <input type="number" step="any" id="land-lng" class="form-control" placeholder="31.0994">
+                        </div>
+                        <div class="form-group full">
+                            <label>صور ومستندات الأرض (رفع ملفات)</label>
+                            <input type="file" id="land-files" class="form-control" multiple accept="image/*,.pdf">
+                        </div>
+                        <div class="form-group full">
+                            <label>تاريخ آخر متابعة للأرض</label>
+                            <input type="date" id="land-last-followup" class="form-control">
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('landModal')">إلغاء</button>
+                <button class="btn btn-primary" onclick="saveLand()">حفظ البيانات</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: إضافة عميل -->
+    <div class="modal-overlay" id="clientModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>ملف عميل جديد</h3>
+                <button class="close-modal" onclick="closeModal('clientModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="clientForm">
+                    <input type="hidden" id="client-id">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>اسم العميل *</label>
+                            <input type="text" id="client-name" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label>رقم الهاتف *</label>
+                            <input type="text" id="client-phone" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label>آخر متابعة</label>
+                            <input type="date" id="client-last-followup" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label>موعد الاتصال القادم</label>
+                            <input type="date" id="client-next-call" class="form-control">
+                        </div>
+                        <div class="form-group full">
+                            <label>ملاحظات</label>
+                            <textarea id="client-notes" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('clientModal')">إلغاء</button>
+                <button class="btn btn-primary" onclick="saveClient()">حفظ العميل</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: إضافة مالك -->
+    <div class="modal-overlay" id="ownerModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>إضافة مالك جديد</h3>
+                <button class="close-modal" onclick="closeModal('ownerModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="ownerForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>اسم المالك *</label>
+                            <input type="text" id="owner-name" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label>رقم الهاتف *</label>
+                            <input type="text" id="owner-phone" class="form-control" required>
+                        </div>
+                        <div class="form-group full">
+                            <label>ملاحظات</label>
+                            <textarea id="owner-notes" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('ownerModal')">إلغاء</button>
+                <button class="btn btn-primary" onclick="saveOwner()">حفظ المالك</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: تسجيل بيع أو حجز -->
+    <div class="modal-overlay" id="saleModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>تسجيل عملية بيع / حجز</h3>
+                <button class="close-modal" onclick="closeModal('saleModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="saleForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>اختر القطعة *</label>
+                            <select id="sale-land-id" class="form-control" required onchange="fillSalePrice()"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>نوع العملية *</label>
+                            <select id="sale-type" class="form-control">
+                                <option value="محجوزة">حجز</option>
+                                <option value="مباعة">بيع نهائي</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>اختر العميل أو أضف جديداً *</label>
+                            <input type="text" id="sale-client-name" class="form-control" list="clients-datalist" required placeholder="اسم العميل">
+                            <datalist id="clients-datalist"></datalist>
+                        </div>
+                        <div class="form-group">
+                            <label>رقم هاتف العميل *</label>
+                            <input type="text" id="sale-client-phone" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label>سعر البيع (ج.م) *</label>
+                            <input type="number" id="sale-price" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label>المبلغ المدفوع (ج.م) *</label>
+                            <input type="number" id="sale-paid" class="form-control" required value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>حالة العقد</label>
+                            <select id="sale-contract" class="form-control">
+                                <option value="مكتمل">مكتمل</option>
+                                <option value="ناقص">ناقص (يحتاج توقيع/أوراق)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>تاريخ العملية</label>
+                            <input type="date" id="sale-date" class="form-control">
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('saleModal')">إلغاء</button>
+                <button class="btn btn-primary" onclick="saveSale()">تأكيد وتسجيل</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: تسجيل دفعة مالية -->
+    <div class="modal-overlay" id="paymentModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>تسجيل دفعة مالية جديدة</h3>
+                <button class="close-modal" onclick="closeModal('paymentModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="paymentForm">
+                    <div class="form-grid">
+                        <div class="form-group full">
+                            <label>العملية (القطعة - العميل) *</label>
+                            <select id="pay-sale-id" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>المبلغ المدفوع (ج.م) *</label>
+                            <input type="number" id="pay-amount" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label>تاريخ الدفع</label>
+                            <input type="date" id="pay-date" class="form-control">
+                        </div>
+                        <div class="form-group full">
+                            <label>البيان / ملاحظة</label>
+                            <input type="text" id="pay-note" class="form-control" placeholder="مثال: قسط ربع سنوي">
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal('paymentModal')">إلغاء</button>
+                <button class="btn btn-primary" onclick="savePayment()">حفظ الدفعة</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // --- نظام الـ 5 ثيمات ---
+        function setTheme(themeClass) {
+            document.body.className = themeClass;
+            localStorage.setItem('selectedTheme', themeClass);
+        }
+        const savedTheme = localStorage.getItem('selectedTheme');
+        if (savedTheme) document.body.className = savedTheme;
+
+        // --- البيانات الافتراضية وتخزين LocalStorage ---
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        const defaultDB = {
+            lands: [
+                { id: 'L1', plot: '101', triangle: 'مثلث 1', city: 'بني سويف الجديدة', areaName: 'شرق النيل', district: 'الحي الأول', neighborhood: 'المجاورة 2', size: 400, price: 1200000, status: 'متاحة', owner: 'أحمد محمود', lat: 29.075, lng: 31.115, files: ['كروكي.pdf'], lastFollowup: '2026-10-01' },
+                { id: 'L2', plot: '204', triangle: 'ثلث 3', city: 'بني سويف الجديدة', areaName: 'شرق النيل', district: 'الحي الثاني', neighborhood: 'المجاورة 5', size: 550, price: 1850000, status: 'محجوزة', owner: 'شركة النور', lat: 29.068, lng: 31.102, files: ['صورة_الموقع.jpg'], lastFollowup: todayStr },
+                { id: 'L3', plot: '310', triangle: '', city: 'أكتوبر الجديدة', areaName: 'غرب المطار', district: 'الحي الرابع', neighborhood: 'المجاورة 1', size: 350, price: 950000, status: 'مباعة', owner: 'خالد حسن', lat: 29.055, lng: 31.088, files: [], lastFollowup: todayStr }
+            ],
+            clients: [
+                { id: 'C1', name: 'محمد علي سعيد', phone: '01012345678', lastFollowup: '2026-12-10', nextCall: todayStr, notes: 'مهتم بقطعة 204' },
+                { id: 'C2', name: 'طارق إبراهيم', phone: '01198765432', lastFollowup: '2026-12-01', nextCall: '2026-12-25', notes: 'تم التعاقد على قطعة 310' }
+            ],
+            owners: [
+                { id: 'O1', name: 'أحمد محمود', phone: '01200112233', notes: 'مالك أصلي' },
+                { id: 'O2', name: 'شركة النور', phone: '01055667788', notes: 'توكيل عام' }
+            ],
+            sales: [
+                { id: 'S1', landId: 'L2', plot: '204', clientName: 'محمد علي سعيد', clientPhone: '01012345678', type: 'محجوزة', price: 1850000, paid: 500000, contract: 'ناقص', date: '2026-12-10' },
+                { id: 'S2', landId: 'L3', plot: '310', clientName: 'طارق إبراهيم', clientPhone: '01198765432', type: 'مباعة', price: 950000, paid: 950000, contract: 'مكتمل', date: '2026-11-20' }
+            ],
+            payments: [
+                { id: 'P1', saleId: 'S1', clientName: 'محمد علي سعيد', plot: '204', amount: 500000, date: '2026-12-10', note: 'مقدم حجز' },
+                { id: 'P2', saleId: 'S2', clientName: 'طارق إبراهيم', plot: '310', amount: 950000, date: '2026-11-20', note: 'سداد كامل المبلغ' }
+            ],
+            archive: [],
+            activities: [
+                { action: 'تسجيل حجز', detail: 'حجز قطعة رقم 204 للعميل محمد علي سعيد', date: '2026-12-10' },
+                { action: 'عملية بيع', detail: 'بيع قطعة رقم 310 للعميل طارق إبراهيم', date: '2026-11-20' }
+            ]
+        };
+
+        let db = JSON.parse(localStorage.getItem('smartRealEstateDB')) || defaultDB;
+        let mapInstance = null;
+        let landsChartInstance = null;
+        let financeChartInstance = null;
+
+        function saveDB() {
+            localStorage.setItem('smartRealEstateDB', JSON.stringify(db));
+            updateAllViews();
+        }
+
+        function logActivity(action, detail) {
+            db.activities.unshift({ action, detail, date: new Date().toISOString().split('T')[0] });
+            if (db.activities.length > 30) db.activities.pop();
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.innerHTML = `<i class="fa-solid ${isError ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i> ${msg}`;
+            toast.style.background = isError ? 'var(--danger)' : 'var(--primary)';
+            toast.style.display = 'flex';
+            setTimeout(() => { toast.style.display = 'none'; }, 3500);
+        }
+
+        function formatMoney(num) {
+            return Number(num || 0).toLocaleString('ar-EG') + ' ج.م';
+        }
+
+        // --- التنقل بين الصفحات ---
+        const pageTitles = {
+            dashboard: 'لوحة التحكم الرئيسية',
+            lands: 'إدارة الأراضي والقطع',
+            clients: 'ملفات العملاء',
+            owners: 'بيانات الملاك',
+            sales: 'إدارة المبيعات والحجوزات',
+            accounts: 'الحسابات والمدفوعات',
+            map: 'خريطة الأراضي',
+            reports: 'التقارير المالية والإدارية',
+            archive: 'الأرشيف',
+            alerts: 'نظام التنبيهات والتذكير',
+            settings: 'الإعدادات والصلاحيات'
+        };
+
+        function navigate(pageId) {
+            document.querySelectorAll('.section-page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+
+            document.getElementById(`page-${pageId}`).classList.add('active');
+            document.getElementById('current-page-title').textContent = pageTitles[pageId];
+
+            const activeLink = document.querySelector(`.nav-link[onclick="navigate('${pageId}')"]`);
+            if (activeLink) activeLink.classList.add('active');
+
+            if (window.innerWidth <= 992) {
+                document.getElementById('sidebar').classList.remove('open');
+            }
+
+            if (pageId === 'map') {
+                setTimeout(initMap, 150);
+            } else if (pageId === 'reports') {
+                setTimeout(renderCharts, 150);
+            }
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        // --- النوافذ المنبثقة ---
+        function openModal(id) { document.getElementById(id).classList.add('open'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+        // --- توليد التنبيهات الذكية ---
+        function getSystemAlerts() {
+            const alerts = [];
+            const now = new Date();
+
+            const plotCounts = {};
+            db.lands.forEach(l => {
+                plotCounts[l.plot] = (plotCounts[l.plot] || 0) + 1;
+            });
+            for (const [plot, count] of Object.entries(plotCounts)) {
+                if (count > 1) {
+                    alerts.push({ type: 'danger', title: `تكرار رقم قطعة: ${plot}`, desc: `يوجد ${count} قطع مسجلة بنفس الرقم (${plot}). يرجى المراجعة.` });
+                }
+            }
+
+            db.lands.forEach(l => {
+                if (!l.triangle || !l.owner || !l.lat || !l.lng) {
+                    const missing = [];
+                    if (!l.triangle) missing.push('رقم المثلث/الثلث');
+                    if (!l.owner) missing.push('المالك');
+                    if (!l.lat || !l.lng) missing.push('إحداثيات الخريطة');
+                    alerts.push({ type: 'warning', title: `بيانات ناقصة - قطعة ${l.plot}`, desc: `البيانات المفقودة: ${missing.join('، ')}.` });
+                }
+
+                if (l.status === 'متاحة' && l.lastFollowup) {
+                    const diffDays = (now - new Date(l.lastFollowup)) / (1000 * 60 * 60 * 24);
+                    if (diffDays > 30) {
+                        alerts.push({ type: 'info', title: `أرض تحتاج متابعة: قطعة ${l.plot}`, desc: `آخر متابعة كانت منذ ${Math.floor(diffDays)} يوم (${l.lastFollowup}).` });
+                    }
+                }
+            });
+
+            db.clients.forEach(c => {
+                if (c.nextCall && c.nextCall <= todayStr) {
+                    alerts.push({ type: 'danger', title: `موعد اتصال مستحق: ${c.name}`, desc: `الهاتف: ${c.phone} - الموعد المحدد: ${c.nextCall}` });
+                }
+            });
+
+            db.sales.forEach(s => {
+                if (s.contract === 'ناقص') {
+                    alerts.push({ type: 'warning', title: `عقد ناقص - قطعة ${s.plot}`, desc: `العميل: ${s.clientName} - يرجى استكمال أوراق العقد.` });
+                }
+            });
+
+            return alerts;
+        }
+
+        // --- تحديث لوحة التحكم ---
+        function renderDashboard() {
+            const totalLands = db.lands.length;
+            const availableLands = db.lands.filter(l => l.status === 'متاحة').length;
+            const reservedLands = db.lands.filter(l => l.status === 'محجوزة').length;
+            const soldLands = db.lands.filter(l => l.status === 'مباعة').length;
+
+            const totalValue = db.lands.reduce((sum, l) => sum + Number(l.price || 0), 0);
+            const totalCollected = db.sales.reduce((sum, s) => sum + Number(s.paid || 0), 0);
+            const totalRemaining = db.sales.reduce((sum, s) => sum + Math.max(0, Number(s.price || 0) - Number(s.paid || 0)), 0);
+
+            document.getElementById('dashboard-stats').innerHTML = `
+                <div class="stat-card info"><div class="stat-info"><h3>إجمالي عدد الأراضي</h3><div class="value">${totalLands}</div></div><div class="stat-icon"><i class="fa-solid fa-layer-group"></i></div></div>
+                <div class="stat-card success"><div class="stat-info"><h3>المتاحة للبيع</h3><div class="value">${availableLands}</div></div><div class="stat-icon"><i class="fa-solid fa-check-circle"></i></div></div>
+                <div class="stat-card warning"><div class="stat-info"><h3>الأراضي المحجوزة</h3><div class="value">${reservedLands}</div></div><div class="stat-icon"><i class="fa-solid fa-clock"></i></div></div>
+                <div class="stat-card danger"><div class="stat-info"><h3>الأراضي المباعة</h3><div class="value">${soldLands}</div></div><div class="stat-icon"><i class="fa-solid fa-handshake"></i></div></div>
+                <div class="stat-card"><div class="stat-info"><h3>إجمالي قيمة الأراضي</h3><div class="value" style="font-size:17px">${formatMoney(totalValue)}</div></div><div class="stat-icon"><i class="fa-solid fa-landmark"></i></div></div>
+                <div class="stat-card success"><div class="stat-info"><h3>إجمالي المبالغ المحصلة</h3><div class="value" style="font-size:17px">${formatMoney(totalCollected)}</div></div><div class="stat-icon"><i class="fa-solid fa-money-bill-wave"></i></div></div>
+                <div class="stat-card danger"><div class="stat-info"><h3>المبالغ المتبقية</h3><div class="value" style="font-size:17px">${formatMoney(totalRemaining)}</div></div><div class="stat-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div></div>
+            `;
+
+            document.getElementById('recent-activities-body').innerHTML = db.activities.slice(0, 6).map(a => `
+                <tr>
+                    <td><strong>${a.action}</strong></td>
+                    <td>${a.detail}</td>
+                    <td>${a.date}</td>
+                </tr>
+            `).join('') || '<tr><td colspan="3" style="text-align:center;">لا توجد عمليات مسجلة بعد</td></tr>';
+
+            const alerts = getSystemAlerts();
+            document.getElementById('sidebar-alert-count').textContent = alerts.length;
+
+            const renderAlertsHtml = (list) => list.map(a => `
+                <div class="alert-item ${a.type}">
+                    <i class="fa-solid ${a.type === 'danger' ? 'fa-triangle-exclamation' : a.type === 'warning' ? 'fa-circle-exclamation' : 'fa-circle-info'}"></i>
+                    <div class="alert-content">
+                        <h4>${a.title}</h4>
+                        <p>${a.desc}</p>
+                    </div>
+                </div>
+            `).join('') || '<p style="color:var(--text-muted); text-align:center;">لا توجد تنبيهات حالياً، كل شيء على ما يرام! ✅</p>';
+
+            document.getElementById('dashboard-alerts-list').innerHTML = renderAlertsHtml(alerts.slice(0, 4));
+            document.getElementById('full-alerts-container').innerHTML = renderAlertsHtml(alerts);
+        }
+
+        // --- إدارة الأراضي ---
+        function renderLands(search = '') {
+            const filter = document.getElementById('filter-land-status').value;
+            const filtered = db.lands.filter(l => {
+                const matchStatus = filter === 'all' || l.status === filter;
+                const matchSearch = !search || l.plot.includes(search) || l.city.includes(search) || (l.owner && l.owner.includes(search));
+                return matchStatus && matchSearch;
+            });
+
+            document.getElementById('lands-table-body').innerHTML = filtered.map(l => {
+                const badgeClass = l.status === 'متاحة' ? 'badge-available' : l.status === 'محجوزة' ? 'badge-reserved' : 'badge-sold';
+                return `
+                    <tr>
+                        <td><strong>${l.plot}</strong></td>
+                        <td>${l.triangle || '-'}</td>
+                        <td>${l.city} - ${l.areaName || ''} - ${l.district || ''} - ${l.neighborhood || ''}</td>
+                        <td>${l.size}</td>
+                        <td>${formatMoney(l.price)}</td>
+                        <td><span class="badge ${badgeClass}">${l.status}</span></td>
+                        <td>
+                            <button class="btn btn-outline btn-sm" onclick="editLand('${l.id}')" title="تعديل"><i class="fa-solid fa-pen"></i></button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteLand('${l.id}')" title="مسح"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || '<tr><td colspan="7" style="text-align:center;">لا توجد أراضي مطابقة</td></tr>';
+        }
+
+        function openLandModal() {
+            document.getElementById('landForm').reset();
+            document.getElementById('land-id').value = '';
+            document.getElementById('landModalTitle').textContent = 'إضافة قطعة أرض جديدة';
+            document.getElementById('land-last-followup').value = todayStr;
+            openModal('landModal');
+        }
+
+        function editLand(id) {
+            const l = db.lands.find(x => x.id === id);
+            if (!l) return;
+            document.getElementById('land-id').value = l.id;
+            document.getElementById('land-plot').value = l.plot;
+            document.getElementById('land-triangle').value = l.triangle || '';
+            document.getElementById('land-city').value = l.city;
+            document.getElementById('land-area-name').value = l.areaName || '';
+            document.getElementById('land-district').value = l.district || '';
+            document.getElementById('land-neighborhood').value = l.neighborhood || '';
+            document.getElementById('land-size').value = l.size;
+            document.getElementById('land-price').value = l.price;
+            document.getElementById('land-status').value = l.status;
+            document.getElementById('land-owner').value = l.owner || '';
+            document.getElementById('land-lat').value = l.lat || '';
+            document.getElementById('land-lng').value = l.lng || '';
+            document.getElementById('land-last-followup').value = l.lastFollowup || todayStr;
+            document.getElementById('landModalTitle').textContent = `تعديل قطعة رقم ${l.plot}`;
+            openModal('landModal');
+        }
+
+        function saveLand() {
+            const id = document.getElementById('land-id').value;
+            const plot = document.getElementById('land-plot').value.trim();
+            const city = document.getElementById('land-city').value.trim();
+            const size = Number(document.getElementById('land-size').value);
+            const price = Number(document.getElementById('land-price').value);
+
+            if (!plot || !city || !size || !price) {
+                return showToast('يرجى إدخال الحقول الأساسية المطلوبة!', true);
+            }
+
+            const filesInput = document.getElementById('land-files');
+            const filesList = Array.from(filesInput.files).map(f => f.name);
+
+            const landObj = {
+                id: id || 'L' + Date.now(),
+                plot,
+                triangle: document.getElementById('land-triangle').value.trim(),
+                city,
+                areaName: document.getElementById('land-area-name').value.trim(),
+                district: document.getElementById('land-district').value.trim(),
+                neighborhood: document.getElementById('land-neighborhood').value.trim(),
+                size,
+                price,
+                status: document.getElementById('land-status').value,
+                owner: document.getElementById('land-owner').value.trim(),
+                lat: parseFloat(document.getElementById('land-lat').value) || null,
+                lng: parseFloat(document.getElementById('land-lng').value) || null,
+                lastFollowup: document.getElementById('land-last-followup').value || todayStr,
+                files: filesList
+            };
+
+            if (id) {
+                const idx = db.lands.findIndex(x => x.id === id);
+                landObj.files = filesList.length ? filesList : (db.lands[idx].files || []);
+                db.lands[idx] = landObj;
+                logActivity('تعديل أرض', `تعديل بيانات قطعة رقم ${plot}`);
+            } else {
+                db.lands.push(landObj);
+                logActivity('إضافة أرض', `إضافة قطعة رقم ${plot} في ${city}`);
+            }
+
+            saveDB();
+            closeModal('landModal');
+            showToast('تم حفظ بيانات الأرض بنجاح');
+        }
+
+        function deleteLand(id) {
+            if (!confirm('هل أنت متأكد من مسح هذه القطعة؟ سيتم نقلها إلى الأرشيف.')) return;
+            const idx = db.lands.findIndex(x => x.id === id);
+            if (idx === -1) return;
+            const removed = db.lands.splice(idx, 1)[0];
+            db.archive.unshift({ type: 'أرض', detail: `قطعة رقم ${removed.plot} - ${removed.city}`, date: todayStr, data: removed });
+            logActivity('مسح أرض', `نقل قطعة رقم ${removed.plot} إلى الأرشيف`);
+            saveDB();
+            showToast('تم مسح القطعة ونقلها للأرشيف');
+        }
+
+        // --- إدارة العملاء ---
+        function renderClients(search = '') {
+            const filtered = db.clients.filter(c => !search || c.name.includes(search) || c.phone.includes(search));
+            document.getElementById('clients-table-body').innerHTML = filtered.map(c => {
+                const clientSales = db.sales.filter(s => s.clientName === c.name || s.clientPhone === c.phone);
+                const plots = clientSales.map(s => `${s.plot} (${s.type})`).join('، ') || '-';
+                const paid = clientSales.reduce((sum, s) => sum + Number(s.paid || 0), 0);
+                const remaining = clientSales.reduce((sum, s) => sum + Math.max(0, Number(s.price || 0) - Number(s.paid || 0)), 0);
+
+                return `
+                    <tr>
+                        <td><strong>${c.name}</strong></td>
+                        <td>${c.phone}</td>
+                        <td>${plots}</td>
+                        <td style="color:var(--success); font-weight:700;">${formatMoney(paid)}</td>
+                        <td style="color:var(--danger); font-weight:700;">${formatMoney(remaining)}</td>
+                        <td>${c.lastFollowup || '-'}</td>
+                        <td><span class="badge ${c.nextCall && c.nextCall <= todayStr ? 'badge-sold' : 'badge-info'}">${c.nextCall || '-'}</span></td>
+                        <td>
+                            <button class="btn btn-danger btn-sm" onclick="deleteClient('${c.id}')"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || '<tr><td colspan="8" style="text-align:center;">لا يوجد عملاء مسجلين</td></tr>';
+        }
+
+        function openClientModal() {
+            document.getElementById('clientForm').reset();
+            document.getElementById('client-last-followup').value = todayStr;
+            openModal('clientModal');
+        }
+
+        function saveClient() {
+            const name = document.getElementById('client-name').value.trim();
+            const phone = document.getElementById('client-phone').value.trim();
+            if (!name || !phone) return showToast('يرجى إدخال الاسم ورقم الهاتف', true);
+
+            db.clients.push({
+                id: 'C' + Date.now(),
+                name,
+                phone,
+                lastFollowup: document.getElementById('client-last-followup').value,
+                nextCall: document.getElementById('client-next-call').value,
+                notes: document.getElementById('client-notes').value
+            });
+            logActivity('إضافة عميل', `إضافة ملف العميل ${name}`);
+            saveDB();
+            closeModal('clientModal');
+            showToast('تم إضافة العميل بنجاح');
+        }
+
+        function deleteClient(id) {
+            if (!confirm('حذف العميل ونقله للأرشيف؟')) return;
+            const idx = db.clients.findIndex(x => x.id === id);
+            if (idx > -1) {
+                const removed = db.clients.splice(idx, 1)[0];
+                db.archive.unshift({ type: 'عميل', detail: `${removed.name} - ${removed.phone}`, date: todayStr, data: removed });
+                saveDB();
+                showToast('تم نقل العميل للأرشيف');
+            }
+        }
+
+        // --- إدارة الملاك ---
+        function renderOwners() {
+            document.getElementById('owners-table-body').innerHTML = db.owners.map(o => {
+                const owned = db.lands.filter(l => l.owner === o.name).map(l => l.plot).join('، ') || '-';
+                return `
+                    <tr>
+                        <td><strong>${o.name}</strong></td>
+                        <td>${o.phone}</td>
+                        <td>${owned}</td>
+                        <td>${o.notes || '-'}</td>
+                        <td><button class="btn btn-danger btn-sm" onclick="deleteOwner('${o.id}')"><i class="fa-solid fa-trash"></i></button></td>
+                    </tr>
+                `;
+            }).join('') || '<tr><td colspan="5" style="text-align:center;">لا يوجد ملاك مسجلين</td></tr>';
+        }
+
+        function openOwnerModal() { document.getElementById('ownerForm').reset(); openModal('ownerModal'); }
+        function saveOwner() {
+            const name = document.getElementById('owner-name').value.trim();
+            const phone = document.getElementById('owner-phone').value.trim();
+            if (!name || !phone) return showToast('يرجى إدخال الاسم والهاتف', true);
+            db.owners.push({ id: 'O' + Date.now(), name, phone, notes: document.getElementById('owner-notes').value });
+            saveDB();
+            closeModal('ownerModal');
+            showToast('تم إضافة المالك بنجاح');
+        }
+        function deleteOwner(id) {
+            if (!confirm('حذف المالك؟')) return;
+            db.owners = db.owners.filter(x => x.id !== id);
+            saveDB();
+        }
+
+        // --- المبيعات والحجوزات ---
+        function renderSales() {
+            document.getElementById('sales-table-body').innerHTML = db.sales.map(s => {
+                const rem = Math.max(0, Number(s.price) - Number(s.paid));
+                return `
+                    <tr>
+                        <td><strong>${s.plot}</strong></td>
+                        <td>${s.clientName}</td>
+                        <td>${s.clientPhone}</td>
+                        <td><span class="badge ${s.type === 'مباعة' ? 'badge-sold' : 'badge-reserved'}">${s.type}</span></td>
+                        <td>${formatMoney(s.price)}</td>
+                        <td style="color:var(--success);">${formatMoney(s.paid)}</td>
+                        <td style="color:var(--danger);">${formatMoney(rem)}</td>
+                        <td><span class="badge ${s.contract === 'مكتمل' ? 'badge-available' : 'badge-reserved'}">${s.contract}</span></td>
+                        <td><button class="btn btn-danger btn-sm" onclick="deleteSale('${s.id}')"><i class="fa-solid fa-trash"></i></button></td>
+                    </tr>
+                `;
+            }).join('') || '<tr><td colspan="9" style="text-align:center;">لا توجد مبيعات أو حجوزات</td></tr>';
+        }
+
+        function openSaleModal() {
+            document.getElementById('saleForm').reset();
+            document.getElementById('sale-date').value = todayStr;
+            const available = db.lands.filter(l => l.status === 'متاحة');
+            document.getElementById('sale-land-id').innerHTML = available.map(l => `<option value="${l.id}" data-price="${l.price}">قطعة ${l.plot} - ${l.city} (${formatMoney(l.price)})</option>`).join('') || '<option value="">لا توجد قطع متاحة</option>';
+            document.getElementById('clients-datalist').innerHTML = db.clients.map(c => `<option value="${c.name}">`).join('');
+            fillSalePrice();
+            openModal('saleModal');
+        }
+
+        function fillSalePrice() {
+            const sel = document.getElementById('sale-land-id');
+            const opt = sel.options[sel.selectedIndex];
+            if (opt && opt.dataset.price) {
+                document.getElementById('sale-price').value = opt.dataset.price;
+            }
+        }
+
+        function saveSale() {
+            const landId = document.getElementById('sale-land-id').value;
+            const clientName = document.getElementById('sale-client-name').value.trim();
+            const clientPhone = document.getElementById('sale-client-phone').value.trim();
+            const price = Number(document.getElementById('sale-price').value);
+            const paid = Number(document.getElementById('sale-paid').value);
+            const type = document.getElementById('sale-type').value;
+            const contract = document.getElementById('sale-contract').value;
+            const date = document.getElementById('sale-date').value || todayStr;
+
+            if (!landId || !clientName || !clientPhone || !price) return showToast('يرجى إكمال بيانات البيع/الحجز', true);
+
+            const land = db.lands.find(l => l.id === landId);
+            if (!land) return;
+
+            land.status = type;
+            const saleId = 'S' + Date.now();
+            db.sales.push({ id: saleId, landId, plot: land.plot, clientName, clientPhone, type, price, paid, contract, date });
+
+            if (paid > 0) {
+                db.payments.unshift({ id: 'P' + Date.now(), saleId, clientName, plot: land.plot, amount: paid, date, note: `دفعة ${type}` });
+            }
+
+            if (!db.clients.some(c => c.name === clientName)) {
+                db.clients.push({ id: 'C' + Date.now(), name: clientName, phone: clientPhone, lastFollowup: date, nextCall: '', notes: '' });
+            }
+
+            logActivity(type === 'مباعة' ? 'عملية بيع' : 'تسجيل حجز', `قطعة ${land.plot} للعميل ${clientName}`);
+            saveDB();
+            closeModal('saleModal');
+            showToast('تم تسجيل العملية بنجاح وتحديث حالة الأرض');
+        }
+
+        function deleteSale(id) {
+            if (!confirm('هل تريد حذف هذه العملية وإعادة القطعة متاحة؟')) return;
+            const idx = db.sales.findIndex(s => s.id === id);
+            if (idx === -1) return;
+            const removed = db.sales.splice(idx, 1)[0];
+            const land = db.lands.find(l => l.id === removed.landId);
+            if (land) land.status = 'متاحة';
+            db.archive.unshift({ type: 'بيع/حجز', detail: `قطعة ${removed.plot} - ${removed.clientName}`, date: todayStr, data: removed });
+            saveDB();
+        }
+
+        // --- الحسابات والمدفوعات ---
+        function renderAccounts() {
+            const totalSales = db.sales.reduce((s, x) => s + Number(x.price), 0);
+            const totalPaid = db.sales.reduce((s, x) => s + Number(x.paid), 0);
+            const totalRem = totalSales - totalPaid;
+
+            document.getElementById('accounts-summary').innerHTML = `
+                <div class="stat-card info"><div class="stat-info"><h3>إجمالي المبيعات والحجوزات</h3><div class="value" style="font-size:18px">${formatMoney(totalSales)}</div></div><div class="stat-icon"><i class="fa-solid fa-file-contract"></i></div></div>
+                <div class="stat-card success"><div class="stat-info"><h3>إجمالي المحصل</h3><div class="value" style="font-size:18px">${formatMoney(totalPaid)}</div></div><div class="stat-icon"><i class="fa-solid fa-wallet"></i></div></div>
+                <div class="stat-card danger"><div class="stat-info"><h3>إجمالي المتبقي عند العملاء</h3><div class="value" style="font-size:18px">${formatMoney(totalRem)}</div></div><div class="stat-icon"><i class="fa-solid fa-hourglass-half"></i></div></div>
+            `;
+
+            document.getElementById('payments-table-body').innerHTML = db.payments.map(p => `
+                <tr>
+                    <td>${p.date}</td>
+                    <td><strong>${p.clientName}</strong></td>
+                    <td>${p.plot}</td>
+                    <td style="color:var(--success); font-weight:700;">${formatMoney(p.amount)}</td>
+                    <td>${p.note || '-'}</td>
+                </tr>
+            `).join('') || '<tr><td colspan="5" style="text-align:center;">لا توجد دفعات مالية</td></tr>';
+        }
+
+        function openPaymentModal() {
+            document.getElementById('paymentForm').reset();
+            document.getElementById('pay-date').value = todayStr;
+            const activeSales = db.sales.filter(s => s.price > s.paid);
+            document.getElementById('pay-sale-id').innerHTML = activeSales.map(s => `<option value="${s.id}">قطعة ${s.plot} - ${s.clientName} (متبقي: ${formatMoney(s.price - s.paid)})</option>`).join('') || '<option value="">لا توجد مبالغ متبقية</option>';
+            openModal('paymentModal');
+        }
+
+        function savePayment() {
+            const saleId = document.getElementById('pay-sale-id').value;
+            const amount = Number(document.getElementById('pay-amount').value);
+            const date = document.getElementById('pay-date').value || todayStr;
+            const note = document.getElementById('pay-note').value;
+
+            if (!saleId || !amount || amount <= 0) return showToast('يرجى إدخال مبلغ صحيح', true);
+            const sale = db.sales.find(s => s.id === saleId);
+            if (!sale) return;
+
+            sale.paid = Number(sale.paid) + amount;
+            db.payments.unshift({ id: 'P' + Date.now(), saleId, clientName: sale.clientName, plot: sale.plot, amount, date, note });
+            logActivity('دفعة مالية', `تحصيل ${formatMoney(amount)} من ${sale.clientName} (قطعة ${sale.plot})`);
+            saveDB();
+            closeModal('paymentModal');
+            showToast('تم تسجيل الدفعة المالية بنجاح');
+        }
+
+        // --- الأرشيف ---
+        function renderArchive() {
+            document.getElementById('archive-table-body').innerHTML = db.archive.map((a, idx) => `
+                <tr>
+                    <td><span class="badge badge-info">${a.type}</span></td>
+                    <td>${a.detail}</td>
+                    <td>${a.date}</td>
+                    <td><button class="btn btn-outline btn-sm" onclick="restoreArchive(${idx})"><i class="fa-solid fa-rotate-left"></i> استعادة</button></td>
+                </tr>
+            `).join('') || '<tr><td colspan="4" style="text-align:center;">الأرشيف فارغ</td></tr>';
+        }
+
+        function restoreArchive(idx) {
+            const item = db.archive.splice(idx, 1)[0];
+            if (item.type === 'أرض') db.lands.push(item.data);
+            if (item.type === 'عميل') db.clients.push(item.data);
+            saveDB();
+            showToast('تمت الاستعادة بنجاح');
+        }
+
+        function clearArchive() {
+            if (!confirm('تفريغ الأرشيف نهائياً؟')) return;
+            db.archive = [];
+            saveDB();
+        }
+
+        // --- الخريطة ---
+        function initMap() {
+            if (!mapInstance) {
+                mapInstance = L.map('map-container').setView([29.0661, 31.0994], 12);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(mapInstance);
+            } else {
+                mapInstance.eachLayer(layer => {
+                    if (layer instanceof L.Marker) mapInstance.removeLayer(layer);
+                });
+            }
+
+            db.lands.forEach(l => {
+                if (l.lat && l.lng) {
+                    L.marker([l.lat, l.lng]).addTo(mapInstance)
+                        .bindPopup(`<b>قطعة رقم: ${l.plot}</b><br>المدينة: ${l.city}<br>المساحة: ${l.size} م²<br>السعر: ${formatMoney(l.price)}<br>الحالة: ${l.status}`);
+                }
+            });
+            mapInstance.invalidateSize();
+        }
+
+        // --- التقارير والرسوم البيانية ---
+        function renderCharts() {
+            const av = db.lands.filter(l => l.status === 'متاحة').length;
+            const res = db.lands.filter(l => l.status === 'محجوزة').length;
+            const sold = db.lands.filter(l => l.status === 'مباعة').length;
+
+            if (landsChartInstance) landsChartInstance.destroy();
+            landsChartInstance = new Chart(document.getElementById('landsChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['متاحة', 'محجوزة', 'مباعة'],
+                    datasets: [{ label: 'عدد الأراضي', data: [av, res, sold], backgroundColor: ['#10b981', '#f59e0b', '#ef4444'] }]
+                },
+                options: { responsive: true, plugins: { legend: { display: false } } }
+            });
+
+            const totalPaid = db.sales.reduce((s, x) => s + Number(x.paid), 0);
+            const totalRem = db.sales.reduce((s, x) => s + Math.max(0, Number(x.price) - Number(x.paid)), 0);
+
+            if (financeChartInstance) financeChartInstance.destroy();
+            financeChartInstance = new Chart(document.getElementById('financeChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['المحصل', 'المتبقي'],
+                    datasets: [{ data: [totalPaid, totalRem], backgroundColor: ['#0f766e', '#ef4444'] }]
+                }
+            });
+
+            document.getElementById('report-summary-text').innerHTML = `
+                <p>• إجمالي عدد القطع المسجلة في النظام: <strong>${db.lands.length} قطعة</strong>.</p>
+                <p>• إجمالي عدد العملاء: <strong>${db.clients.length} عميل</strong>.</p>
+                <p>• إجمالي المبالغ المحصلة: <strong>${formatMoney(totalPaid)}</strong>.</p>
+                <p>• إجمالي المبالغ المتبقية قيد التحصيل: <strong>${formatMoney(totalRem)}</strong>.</p>
+            `;
+        }
+
+        // --- بحث شامل ---
+        function handleGlobalSearch(val) {
+            renderLands(val);
+            renderClients(val);
+        }
+
+        // --- نسخ احتياطي وإعادة ضبط ---
+        function exportDataJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db, null, 2));
+            const a = document.createElement('a');
+            a.setAttribute("href", dataStr);
+            a.setAttribute("download", `real_estate_backup_${todayStr}.json`);
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast('تم تحميل النسخة الاحتياطية بنجاح');
+        }
+
+        function resetSystem() {
+            if (!confirm('هل أنت متأكد؟ سيتم استبدال كل البيانات بالبيانات التجريبية.')) return;
+            localStorage.removeItem('smartRealEstateDB');
+            db = JSON.parse(JSON.stringify(defaultDB));
+            saveDB();
+            showToast('تمت إعادة ضبط النظام');
+        }
+
+        // --- تحديث كل الواجهات ---
+        function updateAllViews() {
+            renderDashboard();
+            renderLands();
+            renderClients();
+            renderOwners();
+            renderSales();
+            renderAccounts();
+            renderArchive();
+        }
+
+        updateAllViews();
+    </script>
+</body>
+</html>
